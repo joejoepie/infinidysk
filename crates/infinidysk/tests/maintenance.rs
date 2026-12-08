@@ -116,6 +116,7 @@ async fn start(
         config_dir: root.join("config"),
         ffprobe: "ffprobe".to_owned(),
         api_docs: false,
+        repair_memory_mb: infinidysk::repair::DEFAULT_MEMORY_MB,
     };
     let mut vars = vec![
         (

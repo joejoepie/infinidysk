@@ -28,7 +28,6 @@ const COOLDOWN_MS: i64 = 6 * 3_600_000;
 /// Health policy §7.3: least recently read repairs make room for new ones.
 pub(super) const STORE_BYTES: u64 = 4_000_000_000;
 const CHECK_CONCURRENCY: usize = 64;
-const MEMORY_BYTES: usize = 256_000_000;
 const TRANSFER_BYTES: u64 = 100_000_000_000;
 const TIMEOUT: Duration = Duration::from_hours(1);
 
@@ -142,7 +141,7 @@ pub(super) struct Progress {
 impl Default for Progress {
     fn default() -> Self {
         Self {
-            memory: MEMORY_BYTES,
+            memory: super::memory_bytes(super::DEFAULT_MEMORY_MB),
             store_bytes: STORE_BYTES,
             phase: Mutex::new(""),
             watch: Arc::default(),
@@ -305,7 +304,10 @@ impl Repairs {
         cancel: &CancellationToken,
     ) {
         let stopped = cancel.child_token();
-        let progress = Progress::default();
+        let progress = Progress {
+            memory: self.memory,
+            ..Progress::default()
+        };
         let _stop = stopped.clone().drop_guard();
         let work = self.perform(client, publisher, health, job, &stopped, &progress);
         let deadline = tokio::time::sleep(TIMEOUT);
@@ -926,6 +928,11 @@ fn classify(error: repair::Error) -> anyhow::Error {
         | repair::Error::Changed(_)
         | repair::Error::Worker(_)
         | repair::Error::Cancelled => anyhow::Error::new(error),
+        repair::Error::Memory { .. } => unavailable(format!(
+            "{error}; raise INFINIDYSK_REPAIR_MEMORY_MB (default {}) to allow this repair",
+            super::DEFAULT_MEMORY_MB
+        ))
+        .into(),
         error => unavailable(error.to_string()).into(),
     }
 }

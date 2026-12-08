@@ -17,6 +17,11 @@ use tokio::sync::Semaphore;
 
 const READERS: usize = 32;
 
+/// Working memory of one repair attempt in decimal MB, unless `INFINIDYSK_REPAIR_MEMORY_MB` says otherwise.
+pub const DEFAULT_MEMORY_MB: u32 = 256;
+/// Accepted `INFINIDYSK_REPAIR_MEMORY_MB` values. The floor keeps an attempt above its fixed 96 MB reserve.
+pub const MEMORY_MB: std::ops::RangeInclusive<u32> = 128..=65_536;
+
 /// Message IDs with a stored repair, as of one repair epoch.
 type Known = Option<(u64, Arc<HashSet<String>>)>;
 
@@ -25,6 +30,8 @@ pub struct Repairs {
     path: PathBuf,
     store: Mutex<Option<Store>>,
     readers: Arc<Semaphore>,
+    /// Working-memory allowance of one repair attempt, in bytes.
+    memory: usize,
     lifecycle: Arc<tokio::sync::Mutex<()>>,
     known: Mutex<Known>,
     refresh: Arc<tokio::sync::Mutex<()>>,
@@ -34,12 +41,19 @@ pub struct Repairs {
 }
 
 /// Install once per client; publishers must retain this same service/store owner.
+/// Repair attempts get [`DEFAULT_MEMORY_MB`].
 pub fn install(client: &Client, db: Db, path: PathBuf) -> Arc<Repairs> {
+    install_with_memory(client, db, path, DEFAULT_MEMORY_MB)
+}
+
+/// [`install`] with `memory_mb` decimal MB of working memory per repair attempt.
+pub fn install_with_memory(client: &Client, db: Db, path: PathBuf, memory_mb: u32) -> Arc<Repairs> {
     let repairs = Arc::new(Repairs {
         db,
         path,
         store: Mutex::new(None),
         readers: Arc::new(Semaphore::new(READERS)),
+        memory: memory_bytes(memory_mb),
         lifecycle: Arc::new(tokio::sync::Mutex::new(())),
         known: Mutex::new(None),
         refresh: Arc::new(tokio::sync::Mutex::new(())),
@@ -59,6 +73,13 @@ pub fn install(client: &Client, db: Db, path: PathBuf) -> Arc<Repairs> {
         }
     }));
     repairs
+}
+
+/// Decimal MB to bytes, saturating.
+fn memory_bytes(mb: u32) -> usize {
+    usize::try_from(mb)
+        .unwrap_or(usize::MAX)
+        .saturating_mul(1_000_000)
 }
 
 fn same_body(a: &Patch, b: &Patch) -> bool {

@@ -99,6 +99,7 @@ async fn launch_at(
         config_dir: path.with_extension("config"),
         ffprobe: "ffprobe".to_owned(),
         api_docs,
+        repair_memory_mb: infinidysk::repair::DEFAULT_MEMORY_MB,
     };
     // No providers: a fresh install starts and is configured from the UI.
     let vars = [
@@ -228,6 +229,7 @@ async fn a_refused_postgres_login_stops_startup_without_the_password() {
         config_dir: path.join("csharp"),
         ffprobe: "ffprobe".to_owned(),
         api_docs: false,
+        repair_memory_mb: infinidysk::repair::DEFAULT_MEMORY_MB,
     };
     let result = serve(listener, &boot, Vec::new(), CancellationToken::new()).await;
     let _ = std::fs::remove_dir_all(&path);
@@ -465,6 +467,7 @@ async fn keeps_the_boot_file_and_disk_cache_in_the_config_folder() {
         config_dir: home.clone(),
         ffprobe: "ffprobe".to_owned(),
         api_docs: false,
+        repair_memory_mb: infinidysk::repair::DEFAULT_MEMORY_MB,
     };
     let vars = [
         ("INFINIDYSK__WEBDAV__PASSWORD".to_owned(), "pw".to_owned()),

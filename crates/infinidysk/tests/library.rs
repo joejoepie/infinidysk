@@ -133,6 +133,7 @@ async fn boot(root: &Path, mount: &Path) -> (SocketAddr, CancellationToken, Serv
         config_dir: root.join("config"),
         ffprobe: "ffprobe".to_owned(),
         api_docs: false,
+        repair_memory_mb: infinidysk::repair::DEFAULT_MEMORY_MB,
     };
     let vars = [
         (

@@ -1857,6 +1857,7 @@ mod tests {
             config_dir: dir.join("csharp"),
             ffprobe: "ffprobe".to_owned(),
             api_docs: false,
+            repair_memory_mb: crate::repair::DEFAULT_MEMORY_MB,
         }
     }
 

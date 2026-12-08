@@ -480,12 +480,13 @@ fn lines<T: Serialize>(items: &[T]) -> String {
 }
 
 /// Environment variables shown with their values; others under our prefix by name only.
-const SHOWN_ENV: [&str; 9] = [
+const SHOWN_ENV: [&str; 10] = [
     "INFINIDYSK_LISTEN",
     "INFINIDYSK_LOG_DIR",
     "INFINIDYSK_METRICS_PATH",
     "INFINIDYSK_TRACE_MINUTES",
     "INFINIDYSK_FFPROBE",
+    "INFINIDYSK_REPAIR_MEMORY_MB",
     "PUID",
     "PGID",
     "TZ",

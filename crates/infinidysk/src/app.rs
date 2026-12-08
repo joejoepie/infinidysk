@@ -81,6 +81,8 @@ pub struct Boot {
     pub ffprobe: String,
     /// Serve the API browser at `/api/v1/docs`.
     pub api_docs: bool,
+    /// Working memory of one PAR2 repair attempt, in decimal MB.
+    pub repair_memory_mb: u32,
 }
 
 impl Boot {
@@ -90,7 +92,8 @@ impl Boot {
     /// `<home>/infinidysk.sqlite`), `PUID`, `PGID`, `INFINIDYSK_TRACE_MINUTES`,
     /// `INFINIDYSK_METRICS_PATH` (default: `metrics.sqlite` in `config_dir`),
     /// `INFINIDYSK_LOG_DIR` (default: `logs` in `config_dir`), `INFINIDYSK_FFPROBE`
-    /// (default: `ffprobe` on `PATH`) and `INFINIDYSK_API_DOCS` (default: `false`).
+    /// (default: `ffprobe` on `PATH`), `INFINIDYSK_API_DOCS` (default: `false`) and
+    /// `INFINIDYSK_REPAIR_MEMORY_MB` (default: 256, 128 to 65536).
     pub fn from_env(setting: Option<&Path>) -> anyhow::Result<Self> {
         check_env_is_text()?;
         let home = home(setting);
@@ -115,6 +118,7 @@ impl Boot {
             trace_minutes: var("INFINIDYSK_TRACE_MINUTES", 0)?,
             ffprobe: var("INFINIDYSK_FFPROBE", "ffprobe".to_owned())?,
             api_docs: var("INFINIDYSK_API_DOCS", false)?,
+            repair_memory_mb: repair_memory_mb()?,
         })
     }
 }
@@ -155,6 +159,7 @@ pub fn validate_deployment() -> anyhow::Result<()> {
     var("PGID", 1000_u32)?;
     var("INFINIDYSK_TRACE_MINUTES", 0_u32)?;
     var("INFINIDYSK_API_DOCS", false)?;
+    repair_memory_mb()?;
     let settings = config::fresh(&overrides, &home.join("cache").display().to_string())?;
     check_endpoints(&settings.providers).map_err(anyhow::Error::from)
 }
@@ -341,6 +346,21 @@ where
     std::env::var(key).map_or(Ok(default), |v| {
         v.parse().with_context(|| format!("{key} is invalid"))
     })
+}
+
+/// `INFINIDYSK_REPAIR_MEMORY_MB`, checked against [`crate::repair::MEMORY_MB`].
+fn repair_memory_mb() -> anyhow::Result<u32> {
+    let mb = var(
+        "INFINIDYSK_REPAIR_MEMORY_MB",
+        crate::repair::DEFAULT_MEMORY_MB,
+    )?;
+    anyhow::ensure!(
+        crate::repair::MEMORY_MB.contains(&mb),
+        "INFINIDYSK_REPAIR_MEMORY_MB must be {} to {} (MB), not {mb}",
+        crate::repair::MEMORY_MB.start(),
+        crate::repair::MEMORY_MB.end()
+    );
+    Ok(mb)
 }
 
 /// How [`serve`] ended.
@@ -997,7 +1017,12 @@ async fn start_providers(
         &quotas,
         &bandwidth,
     )?));
-    let repairs = crate::repair::install(&client, db.clone(), boot.config_dir.join("repairs"));
+    let repairs = crate::repair::install_with_memory(
+        &client,
+        db.clone(),
+        boot.config_dir.join("repairs"),
+        boot.repair_memory_mb,
+    );
     repairs
         .restore_embedded()
         .await
